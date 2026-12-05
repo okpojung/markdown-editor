@@ -271,6 +271,7 @@
     <div class="mlist" id="fileList" hidden>
       <button data-act="new"><span data-i18n="%EC%83%88%20%EB%AC%B8%EC%84%9C">새 문서</span></button>
       <button data-act="open"><span data-i18n="%EC%97%B4%EA%B8%B0%E2%80%A6">열기…</span> <kbd>Ctrl+O</kbd></button>
+      <button data-act="drive-open" hidden>Google Drive에서 열기…</button>
       <button data-act="sample"><span data-i18n="%EC%98%88%EC%A0%9C%20%EB%AC%B8%EC%84%9C">예제 문서</span></button>
       <hr>
       <button data-act="save"><span data-i18n="%EC%A0%80%EC%9E%A5">저장</span> <kbd>Ctrl+S</kbd></button>
@@ -2820,6 +2821,101 @@ window.MDE = { setSplitLeft, get splitLeft(){return splitLeft;}, openCode, openL
 
 $('#langTrigger').onclick=()=>{const open=$('#langList').hidden;$('#langList').hidden=!open;$('#langTrigger').setAttribute('aria-expanded',String(open));if(open)document.querySelector('[data-ui-language="'+uiLang+'"]').focus();};document.querySelectorAll('[data-ui-language]').forEach(b=>b.onclick=()=>{setLanguage(b.dataset.uiLanguage);closeLanguagePicker();$('#langTrigger').focus();});document.addEventListener('pointerdown',e=>{if(!e.target.closest('.lang-picker'))closeLanguagePicker();});$('.lang-picker').addEventListener('keydown',e=>{const items=[...document.querySelectorAll('[data-ui-language]')];if(e.key==='Escape'){closeLanguagePicker();$('#langTrigger').focus();}else if(e.key==='Tab')closeLanguagePicker();else if(['ArrowDown','ArrowUp','Home','End'].includes(e.key)){e.preventDefault();$('#langList').hidden=false;$('#langTrigger').setAttribute('aria-expanded','true');let i=items.indexOf(document.activeElement);i=e.key==='Home'?0:e.key==='End'?3:(i+(e.key==='ArrowDown'?1:3)+4)%4;items[i].focus();}});
 
+/* ---------- Google Drive (web editor only; enabled by ?gdrive=1, never in embeds or protected documents) ---------- */
+const GDRIVE_CLIENT_ID = "479112471293-cj9r7f6k4s0sufmjt9ap1ujdvtphv50n.apps.googleusercontent.com";
+const GDRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
+const GDRIVE_ON = /(?:^|[?&])gdrive=1(?:&|#|$)/.test(location.search) && location.protocol === "https:" && !IS_IFRAME && !EMM && !PROTECTED_DOCUMENT && !ISOLATED_PROTECTED;
+let gdriveAccessToken = "", gdriveTokenExpiresAt = 0, gdriveTokenClient = null, gdriveWaiter = null, gdriveLibsReady = null;
+function gdriveScript(src) {
+  return new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = src; s.async = true;
+    s.onload = () => resolve();
+    s.onerror = () => reject(new Error("gdrive-script"));
+    document.head.append(s);
+  });
+}
+function gdriveLibs() {
+  if (!gdriveLibsReady) gdriveLibsReady = (async () => {
+    await gdriveScript("https://accounts.google.com/gsi/client");
+    await gdriveScript("https://apis.google.com/js/api.js");
+    await new Promise((resolve, reject) => window.gapi.load("picker", { callback: resolve, onerror: () => reject(new Error("gdrive-picker")) }));
+  })().catch((e) => { gdriveLibsReady = null; throw e; });
+  return gdriveLibsReady;
+}
+async function gdriveToken() {
+  if (gdriveAccessToken && Date.now() < gdriveTokenExpiresAt - 60000) return gdriveAccessToken;
+  await gdriveLibs();
+  return new Promise((resolve, reject) => {
+    gdriveWaiter = { resolve, reject };
+    if (!gdriveTokenClient) gdriveTokenClient = window.google.accounts.oauth2.initTokenClient({
+      client_id: GDRIVE_CLIENT_ID,
+      scope: GDRIVE_SCOPE,
+      callback: (r) => {
+        const w = gdriveWaiter; gdriveWaiter = null;
+        if (!w) return;
+        if (!r || r.error) return w.reject(new Error("gdrive-auth"));
+        gdriveAccessToken = r.access_token;
+        gdriveTokenExpiresAt = Date.now() + (Number(r.expires_in) || 3600) * 1000;
+        w.resolve(gdriveAccessToken);
+      },
+      error_callback: () => { const w = gdriveWaiter; gdriveWaiter = null; if (w) w.reject(new Error("gdrive-auth")); },
+    });
+    gdriveTokenClient.requestAccessToken({});
+  });
+}
+function gdrivePickFile(token) {
+  return new Promise((resolve) => {
+    const P = window.google.picker;
+    const view = new P.DocsView(P.ViewId.DOCS).setMimeTypes("text/markdown,text/plain");
+    new P.PickerBuilder().addView(view).setOAuthToken(token).setTitle("Markdown 파일 선택")
+      .setCallback((d) => {
+        if (d.action === P.Action.PICKED) resolve(d.docs && d.docs[0] ? d.docs[0] : null);
+        else if (d.action === P.Action.CANCEL) resolve(null);
+      }).build().setVisible(true);
+  });
+}
+// A handle with the same shape as the File System Access handle, so the existing open and save paths work unchanged.
+function gdriveHandle(id, name) {
+  const base = "https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(id);
+  return Object.freeze({
+    kind: "file", name, id,
+    async getFile() {
+      const token = await gdriveToken();
+      const res = await fetch(base + "?alt=media&supportsAllDrives=true", { headers: { Authorization: "Bearer " + token } });
+      if (!res.ok) throw new Error("gdrive-read-" + res.status);
+      return new File([await res.text()], name, { type: "text/markdown", lastModified: Date.now() });
+    },
+    async createWritable() {
+      let pending = "";
+      return {
+        async write(value) { pending = typeof value === "string" ? value : value instanceof Blob ? await value.text() : new TextDecoder().decode(value); },
+        async close() {
+          const token = await gdriveToken();
+          const res = await fetch("https://www.googleapis.com/upload/drive/v3/files/" + encodeURIComponent(id) + "?uploadType=media&supportsAllDrives=true", { method: "PATCH", headers: { Authorization: "Bearer " + token, "Content-Type": "text/markdown; charset=UTF-8" }, body: pending });
+          if (!res.ok) throw new Error("gdrive-write-" + res.status);
+        },
+        async abort() { pending = ""; },
+      };
+    },
+  });
+}
+async function gdriveOpen() {
+  if (!askDiscard()) return;
+  try {
+    const token = await gdriveToken();
+    const doc = await gdrivePickFile(token);
+    if (!doc) return;
+    const h = gdriveHandle(doc.id, doc.name);
+    return loadFile(await h.getFile(), h);
+  } catch (e) {
+    alert(tr("Google Drive 작업을 완료하지 못했습니다. 다시 시도해 주세요."));
+  }
+}
+if (GDRIVE_ON) {
+  ACTS["drive-open"] = gdriveOpen;
+  for (const b of document.querySelectorAll('[data-act="drive-open"]')) b.hidden = false;
+}
 /* ---------- start ---------- */
 if (IS_IFRAME) { document.body.classList.add("mde-embedded"); $("#toc").classList.add("off"); $("#tocBtn").classList.remove("on"); }
 applyUiLanguage();
