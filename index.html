@@ -2909,7 +2909,8 @@ async function gdriveOpen() {
     const h = gdriveHandle(doc.id, doc.name);
     return loadFile(await h.getFile(), h);
   } catch (e) {
-    alert(tr("Google Drive 작업을 완료하지 못했습니다. 다시 시도해 주세요."));
+    console.warn("gdrive", e);
+    alert(tr("Google Drive 작업을 완료하지 못했습니다. 다시 시도해 주세요.") + "\n(" + ((e && e.message) || "error") + ")");
   }
 }
 if (GDRIVE_ON) {
