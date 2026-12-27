@@ -21,7 +21,7 @@ async function runStartupViewRegression(){
    }
    MDE.setMode('rendered');
    for(const start of ['md','outline','rendered','split']){drawSettings();const field=$('#sStartMode');field.value=start;field.dispatchEvent(new Event('change',{bubbles:true}));SAFE_STORAGE.setItem('mde.mode','md');check(S.startMode===start&&loadSettings().startMode===start&&mode==='rendered','saved startup '+start,language);}
-   drawSettings();check($('#sVersion').textContent==='1.0.8'&&$('#sWebsite').href==='https://md-editor.baro.me/'&&$('#sStartMode').getAttribute('aria-describedby')==='sStartModeHint','about and accessible setting',language);
+   drawSettings();check($('#sVersion').textContent==='1.0.9'&&$('#sWebsite').href==='https://md-editor.baro.me/'&&$('#sStartMode').getAttribute('aria-describedby')==='sStartModeHint','about and accessible setting',language);
   }
   SAFE_STORAGE.setItem('mde.settings','{}');SAFE_STORAGE.setItem('mde.mode','split');check(loadSettings().startMode==='rendered','fresh default ignores previous view');
   let invalid=true;for(const value of [null,'bad','split\n',{},1]){SAFE_STORAGE.setItem('mde.settings',JSON.stringify({startMode:value}));invalid=invalid&&loadSettings().startMode==='rendered';}check(invalid&&normalizeStartMode('outline')==='outline','invalid preference fallback');
