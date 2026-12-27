@@ -311,8 +311,8 @@
       "url": "vendor/038-toastui-editor-all.min.js",
       "sourceUrl": "https://cdn.jsdelivr.net/gh/okpojung/markdown-editor@main/lib/toastui-editor-all.min.js",
       "downloadUrl": "https://raw.githubusercontent.com/okpojung/markdown-editor/9cdce76d8e32b674aa8b63ef0fdf104d713a6521/lib/toastui-editor-all.min.js",
-      "sha256": "58d652ef324bb7e38d8d9ab297b893824a263f5aedee4e1eb081ad00cbb97794",
-      "bytes": 549184
+      "sha256": "89f932f99fee48dbf7ab8dfafe994937f3cd32afefec80332ced451771946b08",
+      "bytes": 549163
     },
     {
       "id": "039-toastui-ko-kr.min.js",
