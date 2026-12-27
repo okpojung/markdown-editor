@@ -310,9 +310,9 @@
       "id": "038-toastui-editor-all.min.js",
       "url": "vendor/038-toastui-editor-all.min.js",
       "sourceUrl": "https://cdn.jsdelivr.net/gh/okpojung/markdown-editor@main/lib/toastui-editor-all.min.js",
-      "downloadUrl": "https://raw.githubusercontent.com/okpojung/markdown-editor/51c7183858de207cf3ed01528b77a0baaf327268/lib/toastui-editor-all.min.js",
-      "sha256": "f50e1b7c0fc4e5d9a1ccd0d8be78cb3a950ccb3bf676fbf1627810c76aeaedd8",
-      "bytes": 534289
+      "downloadUrl": "https://raw.githubusercontent.com/okpojung/markdown-editor/9cdce76d8e32b674aa8b63ef0fdf104d713a6521/lib/toastui-editor-all.min.js",
+      "sha256": "89f932f99fee48dbf7ab8dfafe994937f3cd32afefec80332ced451771946b08",
+      "bytes": 549163
     },
     {
       "id": "039-toastui-ko-kr.min.js",
